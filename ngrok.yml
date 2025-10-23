@@ -1,0 +1,84 @@
+version: 3
+authtoken: <YOUR_NGROK_AUTHTOKEN>
+metadata: "DevOps tunnels for Octopus & TeamCity with WAF"
+tunnels:
+  octopus:
+    proto: http
+    addr: 8080
+    hostname: octopus.gssira.com
+    inspect: false
+    schemes: [https]
+    labels:
+      - edge:octopus-edge
+    ip_restriction:
+      allow_cidrs:
+        - "81.2.69.0/24"         # Example: your office/VPN
+    rate_limit:
+      average_rate: 20
+      burst_rate: 50
+    request_header_add:
+      X-Security-Policy: "Strict"
+    transforms:
+      request:
+        - condition:
+            match:
+              path_pattern: "(?i)(\\b(select|union|drop|insert|delete|update)\\b)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: SQL keywords not allowed"
+        - condition:
+            match:
+              path_pattern: "(\\.\\./|%2e%2e/)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: Path traversal detected"
+        - condition:
+            match:
+              header:
+                User-Agent: "(?i)(sqlmap|nmap|curl|wget)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: Suspicious User-Agent"
+  teamcity:
+    proto: http
+    addr: 8111
+    hostname: teamcity.gssira.com
+    inspect: false
+    schemes: [https]
+    labels:
+      - edge:teamcity-edge
+    ip_restriction:
+      allow_cidrs:
+        - "81.2.69.0/24"
+    rate_limit:
+      average_rate: 10
+      burst_rate: 30
+    request_header_add:
+      X-Security-Policy: "Strict"
+    transforms:
+      request:
+        - condition:
+            match:
+              path_pattern: "(?i)(\\b(select|union|drop|insert|delete|update)\\b)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: SQL keywords not allowed"
+        - condition:
+            match:
+              path_pattern: "(\\.\\./|%2e%2e/)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: Path traversal detected"
+        - condition:
+            match:
+              header:
+                User-Agent: "(?i)(sqlmap|nmap|curl|wget)"
+          action:
+            reject:
+              status_code: 403
+              message: "Forbidden: Suspicious User-Agent"
